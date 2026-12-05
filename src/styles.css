@@ -54,12 +54,12 @@ html, body {
 .panel > * { flex: none; }
 .panel-head {
   grid-area: head;
-  padding: 16px 24px 12px;
+  padding: 24px 24px 12px;
   border-radius: var(--radius) 0 0 0;
 }
 .panel-ctrl {
   grid-area: ctrl;
-  padding: 0 24px 10px;
+  padding: 0 24px 24px;
   border-radius: 0 0 0 var(--radius);
   justify-content: space-between;
   overflow-y: auto;
@@ -151,7 +151,7 @@ html, body {
 .swap:hover { color: var(--plum); border-color: var(--plum); }
 
 /* Play button sits in the Pattern row */
-.pattern-row { display: grid; grid-template-columns: 44px repeat(3, 1fr); gap: 14px; align-items: center; }
+.pattern-row { display: grid; grid-template-columns: 44px repeat(3, minmax(0, 1fr)); gap: 14px; align-items: center; }
 .play {
   width: 44px; height: 44px; border-radius: 50%; border: none; padding: 0; cursor: pointer;
   display: flex; align-items: center; justify-content: center;
@@ -167,14 +167,14 @@ html, body {
 .ctl-label { display: flex; justify-content: space-between; align-items: baseline; gap: 4px; font-size: 12px; color: var(--ink); font-weight: 500; }
 .ctl-label > span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ctl-val {
-  flex: none;
+  flex: none; min-width: 36px; text-align: center; box-sizing: border-box;
   font-size: 11px; font-weight: 700; color: var(--plum);
   background: rgba(var(--accent-rgb), 0.08); padding: 1px 7px; border-radius: 999px;
   font-variant-numeric: tabular-nums;
 }
 .ctl input[type=range] {
   -webkit-appearance: none; appearance: none;
-  width: 100%; height: 6px; margin: 10px 0 2px; border-radius: 999px;
+  flex: 1; min-width: 0; width: 100%; height: 6px; margin: 0; border-radius: 999px;
   background: var(--ramp) 0 0 / var(--pct, 50%) 100% no-repeat, #efe8e4;
   outline: none; cursor: pointer;
 }
@@ -293,6 +293,7 @@ html, body {
 .swatch.on { box-shadow: 0 0 0 2px var(--plum), 0 2px 6px rgba(var(--accent-rgb), 0.35); }
 
 .ctl { position: relative; }
+.ctl-track { display: flex; align-items: center; gap: 6px; height: 22px; margin-top: 3px; }
 .ctl-note { position: absolute; left: 0; top: 100%; margin-top: 1px; font-size: 10px; color: var(--ink-faint); white-space: nowrap; }
 .pattern-row { padding-bottom: 12px; }
 
@@ -306,15 +307,15 @@ html, body {
     grid-template-rows: auto auto 1fr;
     grid-template-areas: "head" "stage" "ctrl";
   }
-  .panel-head { padding: 16px 16px 4px; border-radius: var(--radius) var(--radius) 0 0; }
+  .panel-head { padding: 20px 16px 4px; border-radius: var(--radius) var(--radius) 0 0; }
   .intro { font-size: 12px; }
   .stage { height: min(calc(100vw - 16px), 480px); border-radius: 0; }
   .panel-ctrl {
-    padding: 14px 16px 12px; border-radius: 0 0 var(--radius) var(--radius);
+    padding: 14px 16px 20px; border-radius: 0 0 var(--radius) var(--radius);
     overflow: visible; justify-content: space-between; gap: 6px;
   }
   .ctl-label { font-size: 11px; }
-  .ctl-val { padding: 1px 5px; }
+  .ctl-val { padding: 1px 4px; min-width: 30px; }
   .chip { font-size: 9.5px; }
   .pattern-row { grid-template-columns: 40px repeat(3, minmax(0, 1fr)); gap: 10px; }
   .play { width: 40px; height: 40px; }
@@ -324,3 +325,15 @@ html, body {
   .elapsed { flex-direction: row; gap: 8px; justify-content: center; }
   .elapsed .counter-label { margin-bottom: 0; }
 }
+
+/* Very narrow phones: keep "Lines per Orbit" on one line */
+@media (max-width: 380px) {
+  .ctl-label { font-size: 10px; }
+  .pattern-row { gap: 8px; }
+}
+
+/* Edge-to-edge (web version embedded in Tableau Public): the app fills the
+   whole viz, with no outer padding, shadow or rounded outer corners. */
+.edge #app { padding: 0; }
+.edge .shell { border-radius: 0; box-shadow: none; min-height: 100vh; }
+.edge .panel-head, .edge .panel-ctrl, .edge .stage { border-radius: 0; }

@@ -307,8 +307,8 @@
     var wrap = el('label', 'ctl');
     var top = el('span', 'ctl-label');
     top.appendChild(el('span', null, label));
-    var val = el('span', 'ctl-val', fmt(value));
-    top.appendChild(val);
+    var val = el('span', 'ctl-val', fmt(value));   // value sits at the end of the slider
+    var track = el('span', 'ctl-track');
     var input = el('input');
     input.type = 'range'; input.min = min; input.max = max; input.step = step; input.value = value;
     function paint() {
@@ -321,7 +321,8 @@
       onInput(v);
     });
     paint();
-    wrap.appendChild(top); wrap.appendChild(input);
+    track.appendChild(input); track.appendChild(val);
+    wrap.appendChild(top); wrap.appendChild(track);
     wrap._set = function (v) { input.value = v; val.textContent = fmt(v); paint(); };
     wrap._setMax = function (m) { max = m; input.max = m; paint(); };
     return wrap;
@@ -400,8 +401,8 @@
     els.speed = slider('Speed', 1, 10, 1, state.speed, String, function (v) { state.speed = v; updateSpeedLabel(); });
     els.speedNote = el('span', 'ctl-note');
     els.speed.appendChild(els.speedNote);
-    els.laps = slider('Laps', 1, 20, 1, state.laps, String, function (v) { state.laps = v; restart(); });
-    els.density = slider('Lines / lap', DENSITY_MIN, DENSITY_MAX, 1, state.density, String,
+    els.laps = slider('Orbits', 1, 20, 1, state.laps, String, function (v) { state.laps = v; restart(); });
+    els.density = slider('Lines per Orbit', DENSITY_MIN, DENSITY_MAX, 1, state.density, String,
       function (v) { state.density = v; restart(); updateSpeedLabel(); });
     row.appendChild(els.speed); row.appendChild(els.laps); row.appendChild(els.density);
     s3.appendChild(row);
@@ -447,13 +448,6 @@
     card.appendChild(counters);
     panel.appendChild(card);
 
-    if (window.ORBIT_STANDALONE) {
-      panel.appendChild(el('p', 'src', '● Planet data · The Dance of the Cosmos'));
-    } else {
-      panel.appendChild(el('p', info.live ? 'src' : 'src warn',
-        info.live ? '● Live data · Planets (PlanetData)'
-                  : 'Using built-in planet values (live query unavailable: ' + info.error + ')'));
-    }
 
     // Space stage.
     var stage = el('div', 'stage');
