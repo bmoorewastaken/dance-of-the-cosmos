@@ -93,7 +93,7 @@
 
   var els = {};
   var bgCanvas, bgCtx, starCanvas, starCtx, view, viewCtx, trail, trailCtx;
-  var dpr = 1, W = 0, H = 0;
+  var dpr = 1, W = 0, H = 0, SW = 0, SH = 0, stageX = 0, stageY = 0, dimRect = null;
   var stars = [], shooting = null, nextShootAt = 0;
 
   // ---------------------------------------------------------------- data ----
@@ -417,7 +417,7 @@
       b.type = 'button';
       b.title = p.name;
       b.setAttribute('aria-label', p.name);
-      b.style.background = gradientCss(p.stops);
+      b.style.backgroundImage = gradientCss(p.stops);
       b.addEventListener('click', function () { setPalette(i, true); });
       els.swatches.push(b);
       sw.appendChild(b);
@@ -451,14 +451,19 @@
 
     // Space stage.
     var stage = el('div', 'stage');
+    // The starfield covers the whole app; the stage only holds the pattern.
+    var sky = el('div', 'sky');
     bgCanvas = el('canvas'); starCanvas = el('canvas'); view = el('canvas');
-    stage.appendChild(bgCanvas); stage.appendChild(starCanvas); stage.appendChild(view);
+    sky.appendChild(bgCanvas); sky.appendChild(starCanvas);
+    stage.appendChild(view);
+    els.sky = sky;
     bgCtx = bgCanvas.getContext('2d');
     starCtx = starCanvas.getContext('2d');
     viewCtx = view.getContext('2d');
     trail = document.createElement('canvas');
     trailCtx = trail.getContext('2d');
 
+    shell.appendChild(sky);
     shell.appendChild(header);
     shell.appendChild(stage);
     shell.appendChild(panel);
@@ -469,6 +474,7 @@
     syncChips();
     if (window.ResizeObserver) {
       new ResizeObserver(resize).observe(stage);
+      new ResizeObserver(resize).observe(shell);
       var ro = new ResizeObserver(function () { fitTitle(); syncChips(); });
       ro.observe(header); ro.observe(panel);
     } else {
@@ -490,6 +496,9 @@
     rs.setProperty('--plum', p.accent);
     rs.setProperty('--plum-deep', p.deep);
     rs.setProperty('--title-hi', p.hi);
+    var sky = p.stops.filter(function (s) { return s[0] >= 0.15 && s[0] <= 0.8; });
+    rs.setProperty('--title-sky', gradientCss(sky.map(function (s, k) { return [k / (sky.length - 1), s[1]]; })));
+    rs.setProperty('--sky-accent', sky[0][1]);
     rs.setProperty('--accent-rgb', hexToRgb(p.accent).join(', '));
     rs.setProperty('--ramp', gradientCss(p.stops.filter(function (s) { return s[0] >= 0.2; })
       .map(function (s, k, arr) { return [k / (arr.length - 1), s[1]]; })));
@@ -603,27 +612,28 @@
 
   // ---------------------------------------------------------------- space ----
   function buildSpace() {
-    bgCtx.clearRect(0, 0, W, H);
-    var base = bgCtx.createRadialGradient(W * 0.5, H * 0.5, 0, W * 0.5, H * 0.5, Math.max(W, H) * 0.75);
+    bgCtx.clearRect(0, 0, SW, SH);
+    var cx = stageX + W / 2, cy = stageY + H / 2;
+    var base = bgCtx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(SW, SH) * 0.8);
     base.addColorStop(0, '#0d0a1c'); base.addColorStop(1, '#03030a');
-    bgCtx.fillStyle = base; bgCtx.fillRect(0, 0, W, H);
+    bgCtx.fillStyle = base; bgCtx.fillRect(0, 0, SW, SH);
     [
       [0.18, 0.22, 0.45, 'rgba(147,38,103,0.20)'],
       [0.85, 0.78, 0.50, 'rgba(174,48,92,0.14)'],
       [0.78, 0.15, 0.35, 'rgba(60,70,160,0.14)'],
       [0.12, 0.85, 0.35, 'rgba(250,198,44,0.06)']
     ].forEach(function (n) {
-      var g = bgCtx.createRadialGradient(W * n[0], H * n[1], 0, W * n[0], H * n[1], Math.max(W, H) * n[2]);
+      var g = bgCtx.createRadialGradient(SW * n[0], SH * n[1], 0, SW * n[0], SH * n[1], Math.max(SW, SH) * n[2]);
       g.addColorStop(0, n[3]); g.addColorStop(1, 'rgba(0,0,0,0)');
-      bgCtx.fillStyle = g; bgCtx.fillRect(0, 0, W, H);
+      bgCtx.fillStyle = g; bgCtx.fillRect(0, 0, SW, SH);
     });
 
     stars = [];
-    var count = Math.round(W * H / 1400);
+    var count = Math.round(SW * SH / 1400);
     for (var i = 0; i < count; i++) {
       var bright = Math.random() < 0.06, tint = Math.random();
       stars.push({
-        x: Math.random() * W, y: Math.random() * H,
+        x: Math.random() * SW, y: Math.random() * SH,
         r: bright ? 0.9 + Math.random() * 0.9 : 0.25 + Math.random() * 0.75,
         a: bright ? 0.7 + Math.random() * 0.3 : 0.25 + Math.random() * 0.55,
         tw: 0.4 + Math.random() * 2.2, ph: Math.random() * Math.PI * 2,
@@ -631,11 +641,23 @@
         c: tint < 0.12 ? '255,214,170' : tint < 0.24 ? '190,210,255' : '255,255,255',
         bright: bright
       });
+      // keep the sky behind the title and intro text calmer, for readability
+      var st = stars[stars.length - 1];
+      if (dimRect) {
+        // distance outside the text block (0 inside); fade the dimming out over 90px
+        var dx = Math.max(dimRect.left - st.x, 0, st.x - dimRect.right);
+        var dy = Math.max(dimRect.top - st.y, 0, st.y - dimRect.bottom);
+        var k = Math.max(0, 1 - Math.sqrt(dx * dx + dy * dy) / 90);
+        if (k > 0) {
+          st.a *= 1 - 0.55 * k;
+          if (k > 0.5) { st.bright = false; st.r = Math.min(st.r, 0.8); }
+        }
+      }
     }
   }
 
   function drawStars(t) {
-    starCtx.clearRect(0, 0, W, H);
+    starCtx.clearRect(0, 0, SW, SH);
     for (var i = 0; i < stars.length; i++) {
       var s = stars[i];
       var a = s.a * (1 - s.depth + s.depth * (0.5 + 0.5 * Math.sin(t * s.tw + s.ph)));
@@ -653,8 +675,8 @@
     if (!shooting && t > nextShootAt) {
       var fromLeft = Math.random() < 0.5;
       shooting = {
-        x: fromLeft ? Math.random() * W * 0.4 : W * (0.6 + Math.random() * 0.4),
-        y: Math.random() * H * 0.4,
+        x: stageX + (fromLeft ? Math.random() * W * 0.4 : W * (0.6 + Math.random() * 0.4)),
+        y: stageY + Math.random() * H * 0.4,
         vx: (fromLeft ? 1 : -1) * (260 + Math.random() * 200),
         vy: 120 + Math.random() * 120,
         start: t, life: 0.9
@@ -681,9 +703,21 @@
     var rect = els.stage.getBoundingClientRect();
     dpr = window.devicePixelRatio || 1;
     W = Math.max(50, rect.width); H = Math.max(50, rect.height);
-    [bgCanvas, starCanvas, view, trail].forEach(function (c) {
+    var srect = els.sky.getBoundingClientRect();
+    SW = Math.max(50, srect.width); SH = Math.max(50, srect.height);
+    stageX = rect.left - srect.left; stageY = rect.top - srect.top;
+    // the title + intro text block (not the whole column), so dimming hugs the words
+    var t1 = els.title.getBoundingClientRect(), t2 = els.title.parentNode.lastChild.getBoundingClientRect();
+    var hr = { left: Math.min(t1.left, t2.left) - 12, right: Math.max(t1.right, t2.right) + 12,
+               top: t1.top - 12, bottom: t2.bottom + 12 };
+    dimRect = { left: hr.left - srect.left, right: hr.right - srect.left, top: hr.top - srect.top, bottom: hr.bottom - srect.top };
+    [view, trail].forEach(function (c) {
       c.width = Math.round(W * dpr); c.height = Math.round(H * dpr);
       c.style.width = W + 'px'; c.style.height = H + 'px';
+    });
+    [bgCanvas, starCanvas].forEach(function (c) {
+      c.width = Math.round(SW * dpr); c.height = Math.round(SH * dpr);
+      c.style.width = SW + 'px'; c.style.height = SH + 'px';
     });
     [bgCtx, starCtx, viewCtx, trailCtx].forEach(function (x) { x.setTransform(dpr, 0, 0, dpr, 0, 0); });
     buildSpace();
